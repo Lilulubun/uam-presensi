@@ -45,9 +45,11 @@ export function useDynamicQR(sessionId: string, type: 'in' | 'out') {
     generateQRCodeImage(qrToken).then(setQrDataUrl).catch(console.error);
   }, [token, sessionId, type, expiry]);
 
-  // Countdown timer with auto-rotation
+  // Countdown timer with auto-rotation. Depends on `expiry` so it starts once
+  // the first token arrives (fetched asynchronously after mount) and restarts
+  // after every rotation.
   useEffect(() => {
-    if (!expiryRef.current) return;
+    if (!expiry) return;
 
     const tick = () => {
       const remaining = Math.max(0, Math.ceil((expiryRef.current!.getTime() - Date.now()) / 1000));
@@ -71,7 +73,7 @@ export function useDynamicQR(sessionId: string, type: 'in' | 'out') {
     tick();
     const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, [sessionId]);
+  }, [sessionId, expiry]);
 
   return { qrDataUrl, secondsLeft, token, expiry };
 }
