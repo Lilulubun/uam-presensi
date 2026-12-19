@@ -48,11 +48,8 @@ vi.mock('../../../store/attendanceV2Adapter', () => ({
   closeSessionV2: mockCloseSessionV2,
 }))
 
-vi.mock('../../../store/attendanceStore', () => ({
-  useAttendanceStore: (selector?: any) => {
-    const state = { attendances: mockAttendances }
-    return selector ? selector(state) : state
-  },
+vi.mock('../../../app/hooks/useSessionAttendees', () => ({
+  useSessionAttendees: () => mockAttendances,
 }))
 
 vi.mock('../../../store/tpaStore', () => ({
@@ -404,5 +401,33 @@ describe('SessionActivePage - Expected-based Absent Logic', () => {
     await vi.waitFor(() => {
       expect(screen.getByText(/Tidak Hadir \(2\)/)).toBeInTheDocument()
     })
+  })
+})
+
+describe('SessionActivePage - Daftar Kehadiran via get_session_attendees', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSession = {
+      id: 'session-1',
+      tpaId: 'tpa-001',
+      firstTeacherId: 'user-001',
+      dateOpened: new Date(),
+      isActive: true,
+    } as Session
+    mockPengajarByTPA = {}
+    mockExpectedUserIds = []
+  })
+
+  it('shows co-attendees by the name the RPC returns, even when the users store cannot see them', () => {
+    // user-999 is not in the users store mock: a pengajar cannot read other users under RLS
+    mockAttendances = [
+      { ...makeAttendance('att-1', 'user-001', true), name: 'Budi Santoso' },
+      { ...makeAttendance('att-9', 'user-999', true), name: 'Eka Putri' },
+    ] as any
+
+    renderComponent()
+
+    expect(screen.getByText('Eka Putri')).toBeInTheDocument()
+    expect(screen.queryByText('(pengajar tidak ditemukan)')).not.toBeInTheDocument()
   })
 })

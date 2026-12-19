@@ -19,9 +19,8 @@ import {
 import { supabase } from '../../lib/supabase';
 import { useAuthStore } from '../../store/authStore';
 import { useSessionStore } from '../../store/sessionStore';
-import { useAttendanceStore } from '../../store/attendanceStore';
 import { closeSessionV2 } from '../../store/attendanceV2Adapter';
-import { useShallow } from 'zustand/react/shallow';
+import { useSessionAttendees } from '../../app/hooks/useSessionAttendees';
 import { getTpaById } from '../../store/tpaStore';
 import { useUsersStore } from '../../store/userStore';
 import { AvatarOrb } from '../../lib/avatar-orb';
@@ -34,9 +33,9 @@ export default function SessionActivePage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const session = useSessionStore((s) => s.sessions.find((x) => x.id === sessionId));
-  const attendances = useAttendanceStore(
-    useShallow((s) => s.attendances.filter((a) => a.sessionId === sessionId))
-  );
+  // Via RPC, not the attendances table: RLS hides other teachers' rows, and
+  // the RPC returns names/times only (no GPS).
+  const attendances = useSessionAttendees(sessionId, session?.isActive);
   const users = useUsersStore((s) => s.users);
   const pengajarByTPA = useUsersStore((s) => s.pengajarByTPA);
   const fetchPengajarByTPA = useUsersStore((s) => s.fetchPengajarByTPA);
@@ -192,15 +191,16 @@ export default function SessionActivePage() {
             </div>
             <ul className="divide-y divide-[#EAEAE7]">
               {attendances.map((attendance) => {
-                const teacher =
-                  users.find((u) => u.id === attendance.userId) ||
-                  (pengajarByTPA[session.tpaId] ?? []).find((u) => u.id === attendance.userId);
+                const teacherName =
+                  attendance.name ||
+                  users.find((u) => u.id === attendance.userId)?.name ||
+                  (pengajarByTPA[session.tpaId] ?? []).find((u) => u.id === attendance.userId)?.name;
                 return (
                   <li key={attendance.id} className="px-6 py-5 flex items-center gap-3 hover:bg-[#F7F7F5] transition-colors">
-                    <AvatarOrb name={teacher?.name ?? '?'} size="md" />
+                    <AvatarOrb name={teacherName ?? '?'} size="md" />
                     <div className="flex-1 min-w-0">
                       <p className="text-[14px] font-semibold text-[#1A1A18] truncate">
-                        {teacher?.name ?? '(pengajar tidak ditemukan)'}
+                        {teacherName ?? '(pengajar tidak ditemukan)'}
                         {attendance.userId === session.firstTeacherId && (
                           <span className="ml-2 text-[11px] text-[#7A7A75] font-medium">(Pertama)</span>
                         )}
